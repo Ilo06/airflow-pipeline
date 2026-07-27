@@ -1,10 +1,12 @@
+import requests
 import hashlib
 import duckdb
-from typing import Any
-from pathlib import Path
 import io
 import pandas as pd
-from datetime import datetime, timezone
+from typing import Any
+from pathlib import Path
+from supabase import Client, create_client
+from datetime import datetime, timezone, timedelta
 from constants import (
     SUPABASE_KEY,
     SUPABASE_URL,
@@ -16,7 +18,6 @@ from constants import (
     CLEAN_CSV_FILENAME,
     DUCKDB_PATH,
 )
-from supabase import Client, create_client
 
 
 def get_supabase_client() -> Client:
@@ -28,7 +29,9 @@ def get_supabase_client() -> Client:
 def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
     if SUPABASE_BUCKET_NAME is None:
         raise ValueError("Invalid Supabase Bucket Name")
-    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(path=f"{RAW_DIR}/")
+    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(
+        path=f"{RAW_DIR}/", options={"limit": 1000}
+    )
     return {
         f["name"]: {
             "eTag": f.get("metadata", {}).get("eTag", ""),
@@ -41,6 +44,19 @@ def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
 
 def list_local_raw_files() -> list[str]:
     return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]
+
+
+def get_historical_aqi(
+    self, lat: float, lon: float, start: int, end: int
+) -> list[dict]:
+    url = (
+        f"https://api.openweathermap.org/data/2.5/air_pollution/history"
+        f"?lat={lat}&lon={lon}&start={start}&end={end}&appid={self.api_key}"
+    )
+    response = requests.get(url)
+    response.raise_for_status()
+    data = response.json()
+    return data.get("list", [])
 
 
 def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
@@ -62,6 +78,38 @@ def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
     }
 
 
+def get_city_day_data(self, day: datetime, city_info: dict[str, str | int | float]) -> pd.DataFrame:
+    start_ts: int = int(datetime(day.year, day.month, day.day, 0, 0, 0).timestamp())
+    end_ts: int = int(
+        (
+            datetime(day.year, day.month, day.day, 0, 0, 0)
+            + timedelta(hours=23, minutes=30)
+        ).timestamp()
+    )
+
+    city = str(city_info["city"])
+    country = str(city_info["country"])
+    lat = float(city_info["lat"])
+    lon = float(city_info["lon"])
+
+    return pd.DataFrame(
+        [
+            parse_city_aqi_data(
+                city,
+                country,
+                r,
+            )
+            for r in get_historical_aqi(
+                self=self,
+                lat=lat,
+                lon=lon,
+                start=start_ts,
+                end=end_ts,
+            )
+        ]
+    )
+
+
 def raw_filename(date_str: str, country: str, city: str) -> str:
     return f"{date_str}_{country}_{city.replace(' ', '_')}.csv"
 
@@ -70,12 +118,12 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
 
-    buffer = io.StringIO()
+    buffer = io.BytesIO()
     df.to_csv(buffer, index=False)
     buffer.seek(0)
     supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
         path=f"{RAW_DIR}/{filename}",
-        file=buffer,
+        file=buffer.getvalue(),
         file_options={"content-type": "text/csv", "upsert": "true"},
     )
 
@@ -84,12 +132,12 @@ def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
 
-    buffer = io.StringIO()
+    buffer = io.BytesIO()
     df.to_csv(buffer, index=False)
     buffer.seek(0)
     supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
         path=f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}",
-        file=buffer,
+        file=buffer.getvalue(),
         file_options={"content-type": "text/csv", "upsert": "true"},
     )
 
@@ -181,7 +229,8 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
         else:
             print(f"  Cached (up to date): {filename}")
 
-    orphans = local_files - bucket_names
+    local_files_after = {f.name for f in LOCAL_RAW_DIR.glob("*.csv")} if LOCAL_RAW_DIR.exists() else set()
+    orphans = local_files_after - bucket_names
     for orphan in orphans:
         print(f"  Removing orphan: {orphan}")
         (LOCAL_RAW_DIR / orphan).unlink()

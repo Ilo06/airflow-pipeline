@@ -21,6 +21,9 @@ class DuckDBLoader:
             if local_clean is not None
             else download_clean_from_storage(self.supabase)
         )
+        if df is None or df.empty:
+            raise ValueError("No clean data available. Run transform first.")
+
         df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
 
         con = connect_duckdb(read_only=False)

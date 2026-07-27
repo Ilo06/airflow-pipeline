@@ -26,6 +26,9 @@ class AQITransformer:
             read_raw_from_local_storage(filename) for filename in csv_files
         ]
         combined = pd.concat(data_frames, ignore_index=True)
+        if combined is None or combined.empty:
+            print("No raw data to transform")
+            return
 
         combined = _format_string(combined)
         combined = _fill_missing_coordinates(combined)

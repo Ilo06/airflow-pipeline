@@ -31,9 +31,13 @@ def get_supabase_client() -> Client:
 def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
     if SUPABASE_BUCKET_NAME is None:
         raise ValueError("Invalid Supabase Bucket Name")
-    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(
-        path=f"{RAW_DIR}/", options={"limit": 1000}
-    )
+    try:
+        files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(
+            path=f"{RAW_DIR}/", options={"limit": 1000}
+        )
+    except Exception:  # noqa: BLE001
+        raise ValueError("Failed to list bucket files, aborting")
+
     return {
         f["name"]: {
             "eTag": f.get("metadata", {}).get("eTag", ""),
@@ -152,25 +156,31 @@ def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
     )
 
 
-def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes:
+def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes | None:
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
 
-    filepath = f"{RAW_DIR}/{filename}"
-    return supabase.storage.from_(SUPABASE_BUCKET_NAME).download(filepath)
-
-
-def download_clean_from_storage(supabase: Client) -> pd.DataFrame:
-    if not SUPABASE_BUCKET_NAME:
-        raise ValueError("Invalid Supabase Bucket Name")
-
-    return pd.read_csv(
-        io.BytesIO(
-            supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
-                f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}"
-            )
+    try:
+        raw_bytes = supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
+            f"{RAW_DIR}/{filename}"
         )
-    )
+    except Exception:  # noqa: BLE001
+        print(f"Could not download raw file bytes for {filename}")
+        return None
+    return raw_bytes
+
+
+def download_clean_from_storage(supabase: Client) -> pd.DataFrame | None:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("Invalid Supabase Bucket Name")
+
+    try:
+        file_bytes = supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
+            f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}"
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    return pd.read_csv(io.BytesIO(file_bytes))
 
 
 def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
@@ -255,6 +265,8 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
 def _download_and_save(supabase: Client, filename: str) -> None:
     Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
     data = download_raw_bytes_from_storage(supabase, filename)
+    if data is None:
+        return
     (LOCAL_RAW_DIR / filename).write_bytes(data)
 
 

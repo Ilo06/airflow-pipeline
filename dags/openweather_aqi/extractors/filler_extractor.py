@@ -44,6 +44,9 @@ class FillerExtractor:
 
                 print(f"{city}: missing {date_str} data, fetching...")
                 df = get_city_day_data(self, t, item)
+                if df is None or df.empty:
+                    print(f"No data fetched for {city}, {country} on {date_str}")
+                    continue
 
                 save_raw_to_storage(self.supabase, fname, df)
                 save_raw_to_local_storage(fname, df)

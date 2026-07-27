@@ -2,14 +2,14 @@ from datetime import timedelta, datetime
 from airflow.sdk import DAG
 from airflow.providers.standard.operators.python import PythonOperator
 
-from extractors.historical_extractor import HistoricalExtractor
-from extractors.aqi_extractor import AQIExtractor
-from extractors.filler_extractor import FillerExtractor
+from openweather_aqi.extractors.historical_extractor import HistoricalExtractor
+from openweather_aqi.extractors.aqi_extractor import AQIExtractor
+from openweather_aqi.extractors.filler_extractor import FillerExtractor
 
-from transform import AQITransformer
+from openweather_aqi.transform import AQITransformer
 
-from loaders.load_duckdb import DuckDBLoader
-from loaders.load_supabase import SupabaseDBLoader
+from openweather_aqi.loaders.load_duckdb import DuckDBLoader
+from openweather_aqi.loaders.load_supabase import SupabaseDBLoader
 
 START_DATE_TIME = datetime(2026, 7, 1, 0, 0, 0)
 

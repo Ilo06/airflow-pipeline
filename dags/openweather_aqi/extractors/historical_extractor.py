@@ -2,8 +2,8 @@ import pandas as pd
 import requests
 from datetime import datetime, timezone, timedelta
 from supabase import Client
-from constants import OPENWEATHER_API_KEY, CITIES
-from utils import (
+from openweather_aqi.constants import OPENWEATHER_API_KEY, CITIES
+from openweather_aqi.utils import (
     get_supabase_client,
     list_supabase_raw_files,
     list_local_raw_files,

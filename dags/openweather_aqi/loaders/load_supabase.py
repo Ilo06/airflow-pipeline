@@ -1,6 +1,8 @@
+import pandas as pd
 from sqlalchemy import create_engine
-from openweather_aqi.utils import connect_duckdb
+
 from openweather_aqi.constants import SUPABASE_DB_URL
+from openweather_aqi.utils import connect_duckdb
 
 
 class SupabaseDBLoader:
@@ -10,9 +12,11 @@ class SupabaseDBLoader:
 
         con = connect_duckdb(read_only=True)
 
-        dim_city = con.execute("SELECT * FROM dim_city").fetchdf()
-        dim_time = con.execute("SELECT * FROM dim_time").fetchdf()
-        fact_measurements = con.execute("SELECT * FROM fact_measurements").fetchdf()
+        dim_city: pd.DataFrame = con.execute("SELECT * FROM dim_city").fetchdf()
+        dim_time: pd.DataFrame = con.execute("SELECT * FROM dim_time").fetchdf()
+        fact_measurements: pd.DataFrame = con.execute(
+            "SELECT * FROM fact_measurements"
+        ).fetchdf()
 
         con.close()
 

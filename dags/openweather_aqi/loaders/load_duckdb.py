@@ -1,9 +1,10 @@
 import pandas as pd
+
 from openweather_aqi.constants import DUCKDB_PATH
 from openweather_aqi.utils import (
-    get_supabase_client,
-    download_clean_from_storage,
     connect_duckdb,
+    download_clean_from_storage,
+    get_supabase_client,
     read_clean_from_local_storage,
 )
 
@@ -24,10 +25,14 @@ class DuckDBLoader:
 
         con = connect_duckdb(read_only=False)
 
-        dim_city = df[["city", "country"]].drop_duplicates().reset_index(drop=True)
+        dim_city: pd.DataFrame = (
+            df[["city", "country", "lon", "lat"]]
+            .drop_duplicates()
+            .reset_index(drop=True)
+        )
         dim_city.insert(0, "city_id", range(1, len(dim_city) + 1))
 
-        dim_time = (
+        dim_time: pd.DataFrame = (
             df[["datetime"]]
             .drop_duplicates()
             .dropna()
@@ -42,7 +47,7 @@ class DuckDBLoader:
         dim_time["day_of_week"] = dim_time["datetime"].dt.day_name()
         dim_time["is_weekend"] = dim_time["day_of_week"].isin(["Saturday", "Sunday"])
 
-        df = df.merge(dim_city, on=["city", "country"], how="left")
+        df = df.merge(dim_city, on=["city", "country", "lon", "lat"], how="left")
         df = df.merge(dim_time, on="datetime", how="left")
 
         aqi_related_pollutants: list[str] = [
@@ -54,7 +59,7 @@ class DuckDBLoader:
             "pm10",
         ]
 
-        fact_measurements = df[
+        fact_measurements: pd.DataFrame = df[
             [
                 "city_id",
                 "time_id",
@@ -63,7 +68,7 @@ class DuckDBLoader:
                 "no",
                 "nh3",
                 *aqi_related_pollutants,
-                *map(lambda pol: f"{pol}_label", aqi_related_pollutants),
+                *(f"{pol}_label" for pol in aqi_related_pollutants),
             ]
         ].copy()
 

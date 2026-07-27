@@ -1,0 +1,4 @@
+- Hosting: Oracle Cloud
+- Orchestrateur: Airflow
+- Stockage: S3 Supabase
+- Base: Postgres Supabase

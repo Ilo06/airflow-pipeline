@@ -244,6 +244,6 @@ def _download_and_save(supabase: Client, filename: str) -> None:
     (LOCAL_RAW_DIR / filename).write_bytes(data)
 
 
-def connect_duckdb(read_only: bool):
+def connect_duckdb(read_only: bool) -> duckdb.DuckDBPyConnection:
     Path.mkdir(DUCKDB_PATH.parent, exist_ok=True)
     return duckdb.connect(str(DUCKDB_PATH), read_only=read_only)

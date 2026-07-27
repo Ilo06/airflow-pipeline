@@ -21,9 +21,14 @@ class AQIExtractor:
 
     def extract(self) -> None:
         now = datetime.now(timezone.utc)
-        today_start: datetime = datetime(now.year, now.month, now.day, 0, 0, 0)
+        today_start: datetime = datetime(
+            now.year, now.month, now.day, 0, 0, 0, tzinfo=timezone.utc
+        )
         for item in CITIES:
             df = get_city_day_data(self, today_start, item)
+            if df.empty:
+                print(f"Could not extract data for {item['city']}, {item['country']}")
+                continue
 
             filename = raw_filename(
                 today_start.strftime("%Y-%m-%d"),

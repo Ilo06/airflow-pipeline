@@ -180,7 +180,7 @@ def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
 
 def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
     if not LOCAL_RAW_DIR.exists():
-        Path.mkdir(LOCAL_CLEAN_DIR, parents=True)
+        Path.mkdir(LOCAL_RAW_DIR, parents=True)
     return pd.read_csv(LOCAL_RAW_DIR / filename)
 
 
@@ -259,5 +259,7 @@ def _download_and_save(supabase: Client, filename: str) -> None:
 
 
 def connect_duckdb(read_only: bool) -> duckdb.DuckDBPyConnection:
+    if not (Path(DUCKDB_PATH).exists() and Path(DUCKDB_PATH).is_file()) and read_only:
+        raise FileNotFoundError("Could not find warehouse.duckdb file")
     Path.mkdir(DUCKDB_PATH.parent, exist_ok=True)
     return duckdb.connect(str(DUCKDB_PATH), read_only=read_only)

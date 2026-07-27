@@ -1,6 +1,11 @@
 import pandas as pd
 from constants import DUCKDB_PATH
-from utils import get_supabase_client, download_clean_from_storage, connect_duckdb
+from utils import (
+    get_supabase_client,
+    download_clean_from_storage,
+    connect_duckdb,
+    read_clean_from_local_storage,
+)
 
 
 class DuckDBLoader:
@@ -9,7 +14,12 @@ class DuckDBLoader:
         self.path = DUCKDB_PATH
 
     def load_duckdb(self):
-        df = download_clean_from_storage(self.supabase)
+        local_clean = read_clean_from_local_storage()
+        df = (
+            local_clean
+            if local_clean is not None
+            else download_clean_from_storage(self.supabase)
+        )
         df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
 
         con = connect_duckdb(read_only=False)
@@ -35,20 +45,25 @@ class DuckDBLoader:
         df = df.merge(dim_city, on=["city", "country"], how="left")
         df = df.merge(dim_time, on="datetime", how="left")
 
+        aqi_related_pollutants: list[str] = [
+            "co",
+            "no2",
+            "o3",
+            "so2",
+            "pm2_5",
+            "pm10",
+        ]
+
         fact_measurements = df[
             [
                 "city_id",
                 "time_id",
                 "aqi",
                 "aqi_category",
-                "co",
                 "no",
-                "no2",
-                "o3",
-                "so2",
-                "pm2_5",
-                "pm10",
                 "nh3",
+                *aqi_related_pollutants,
+                *map(lambda pol: f"{pol}_label", aqi_related_pollutants),
             ]
         ].copy()
 

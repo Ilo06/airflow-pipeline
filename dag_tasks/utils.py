@@ -77,3 +77,15 @@ def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
 
 def list_local_raw_files() -> list[str]:
     return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]
+
+
+def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("Invalid Supabase Bucket Name")
+
+    filepath = f"{RAW_DIR}/{filename}"
+    return supabase.storage.from_(SUPABASE_BUCKET_NAME).download(filepath)
+
+
+def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
+    return pd.read_csv(LOCAL_RAW_DIR / filename)

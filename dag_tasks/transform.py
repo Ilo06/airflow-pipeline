@@ -29,6 +29,7 @@ class AQITransformer:
         combined = _sort_by_date(combined)
         combined = _audit_pollutant(combined)
         combined = _interpolate_pollutant_and_re_evaluate_aqi(combined)
+        combined = _enrich_df(combined)
 
         save_clean_to_storage(self.supabase, combined)
         save_clean_to_local_storage(combined)
@@ -114,3 +115,14 @@ def _interpolate_pollutant_and_re_evaluate_aqi(df: pd.DataFrame) -> pd.DataFrame
     df.loc[modified_record_index, "aqi"] = highest_aqi[modified_record_index]
     df["aqi"] = df["aqi"].astype("Int64")
     return df
+
+
+def _enrich_df(df: pd.DataFrame) -> pd.DataFrame:
+    # Create a column for aqi label
+    df["aqi_label"] = pd.cut(
+        df["aqi"],
+        bins=[0, 1, 2, 3, 4, 5],
+        labels=["Good", "Fair", "Moderate", "Poor", "Very Poor"],
+        right=True,
+    )
+ 

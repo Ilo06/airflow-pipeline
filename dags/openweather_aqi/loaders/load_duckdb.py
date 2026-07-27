@@ -25,7 +25,11 @@ class DuckDBLoader:
 
         con = connect_duckdb(read_only=False)
 
-        dim_city: pd.DataFrame = df[["city", "country"]].drop_duplicates().reset_index(drop=True)
+        dim_city: pd.DataFrame = (
+            df[["city", "country", "lon", "lat"]]
+            .drop_duplicates()
+            .reset_index(drop=True)
+        )
         dim_city.insert(0, "city_id", range(1, len(dim_city) + 1))
 
         dim_time: pd.DataFrame = (
@@ -43,7 +47,7 @@ class DuckDBLoader:
         dim_time["day_of_week"] = dim_time["datetime"].dt.day_name()
         dim_time["is_weekend"] = dim_time["day_of_week"].isin(["Saturday", "Sunday"])
 
-        df = df.merge(dim_city, on=["city", "country"], how="left")
+        df = df.merge(dim_city, on=["city", "country", "lon", "lat"], how="left")
         df = df.merge(dim_time, on="datetime", how="left")
 
         aqi_related_pollutants: list[str] = [

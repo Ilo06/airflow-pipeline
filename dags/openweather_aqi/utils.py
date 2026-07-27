@@ -98,7 +98,7 @@ def get_city_day_data(
     lat = float(city_info["lat"])
     lon = float(city_info["lon"])
 
-    return pd.DataFrame(
+    df = pd.DataFrame(
         [
             parse_city_aqi_data(
                 city,
@@ -114,6 +114,10 @@ def get_city_day_data(
             )
         ]
     )
+
+    df["lat"] = lat
+    df["lon"] = lon
+    return df
 
 
 def raw_filename(date_str: str, country: str, city: str) -> str:

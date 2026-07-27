@@ -28,6 +28,7 @@ class AQITransformer:
         combined = pd.concat(data_frames, ignore_index=True)
 
         combined = _format_string(combined)
+        combined = _fill_missing_coordinates(combined)
         combined = _sort_by_date(combined)
         combined = _audit_pollutant(combined)
         combined = _interpolate_pollutant_and_re_evaluate_aqi(combined)
@@ -37,6 +38,13 @@ class AQITransformer:
         save_clean_to_local_storage(combined)
 
         print(f"Clean data saved: {CLEAN_CSV_FILENAME} ({len(combined)} rows)")
+
+
+def _fill_missing_coordinates(df: pd.DataFrame) -> pd.DataFrame:
+    # Some csv files do not have the coordinates of the city
+    df["lat"] = df.groupby(by=["city", "country"])["lat"].bfill().ffill()
+    df["lon"] = df.groupby(by=["city", "country"])["lon"].bfill().ffill()
+    return df
 
 
 def _format_string(df: pd.DataFrame) -> pd.DataFrame:

@@ -84,6 +84,9 @@ class HistoricalExtractor:
                     )
                 ]
             )
+            df["lat"] = lat
+            df["lon"] = lon
+
             df["date"] = pd.to_datetime(
                 df["datetime"], format="%Y-%m-%d-%H:%M:%S", errors="coerce"
             ).dt.to_period("M")

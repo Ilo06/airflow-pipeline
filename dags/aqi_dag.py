@@ -1,24 +1,24 @@
-from index import (
-    historical_extractor,
-    aqi_extractor,
-    filler_extractor,
-    transform,
-    load_duckdb,
-    load_supabase,
-)
 from datetime import timedelta, datetime
-
 from airflow.sdk import DAG
 from airflow.providers.standard.operators.python import PythonOperator
 
+from extractors.historical_extractor import HistoricalExtractor
+from extractors.aqi_extractor import AQIExtractor
+from extractors.filler_extractor import FillerExtractor
+
+from transform import AQITransformer
+
+from loaders.load_duckdb import DuckDBLoader
+from loaders.load_supabase import SupabaseDBLoader
+
 START_DATE_TIME = datetime(2026, 7, 1, 0, 0, 0)
 
-HistoricalExtractor = historical_extractor.HistoricalExtractor()
-AQIExtractor = aqi_extractor.AQIExtractor()
-FillerExtractor = filler_extractor.FillerExtractor()
-AQITransformer = transform.AQITransformer()
-DDBLoader = load_duckdb.DuckDBLoader()
-SBLoader = load_supabase.SupabaseDBLoader()
+historical_extractor = HistoricalExtractor()
+aqi_extractor = AQIExtractor()
+filler_extractor = FillerExtractor()
+transformer = AQITransformer()
+duckdb_loader = DuckDBLoader()
+supabase_loader = SupabaseDBLoader()
 
 with DAG(
     "AQI_Pipeline",
@@ -34,33 +34,33 @@ with DAG(
 ) as dag:
     task_extract_historical = PythonOperator(
         task_id="extract_historical",
-        python_callable=HistoricalExtractor.extract,
+        python_callable=historical_extractor.extract,
         op_kwargs={"end_datetime": START_DATE_TIME},
     )
 
     task_extract_aqi = PythonOperator(
         task_id="extract_aqi",
-        python_callable=AQIExtractor.extract,
+        python_callable=aqi_extractor.extract,
     )
 
     task_fill_missing = PythonOperator(
         task_id="fill_missing",
-        python_callable=FillerExtractor.fill_missing,
+        python_callable=filler_extractor.fill_missing,
     )
 
     task_transform = PythonOperator(
         task_id="transform_clean",
-        python_callable=AQITransformer.transform,
+        python_callable=transformer.transform,
     )
 
     task_load_duckdb = PythonOperator(
         task_id="load_duckdb",
-        python_callable=DDBLoader.load_duckdb,
+        python_callable=duckdb_loader.load_duckdb,
     )
 
     task_load_supabase = PythonOperator(
         task_id="load_supabase",
-        python_callable=SBLoader.load_supabase,
+        python_callable=supabase_loader.load_supabase,
     )
 
     (

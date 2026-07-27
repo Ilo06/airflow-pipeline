@@ -27,3 +27,6 @@ def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
         "pm10": record["components"]["pm10"],
         "nh3": record["components"]["nh3"],
     }
+
+def raw_filename(date_str: str, country: str, city: str) -> str:
+    return f"{date_str}_{country}_{city.replace(' ', '_')}.csv"

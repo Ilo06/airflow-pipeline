@@ -1,8 +1,14 @@
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 from dotenv import load_dotenv
+
+# Pipeline configuration
+BACKFILL_END_DATE: datetime = datetime(2026, 7, 1, tzinfo=timezone.utc)
+BACKFILL_DAYS_COUNT: int = 365  # How many days back to fill from backfill end date
+FILLING_DAYS_COUNT: int = 2  # How many days back to fill from today
 
 load_dotenv()
 
@@ -31,19 +37,15 @@ CITIES = [
     {"city": "New York", "country": "US", "lat": 40.7128, "lon": -74.0060},
 ]
 
+AIR_POLLUTANTS = ["co", "no2", "o3", "so2", "pm2_5", "pm10", "nh3", "no"]
+AQI_RELATED_POLLUTANTS = ["co", "no2", "o3", "so2", "pm2_5", "pm10"]
+
 RAW_FIELDS = [
     "city",
     "country",
     "datetime",
     "aqi",
-    "co",
-    "no",
-    "no2",
-    "o3",
-    "so2",
-    "pm2_5",
-    "pm10",
-    "nh3",
+    *AIR_POLLUTANTS,
     "dt",
 ]
 

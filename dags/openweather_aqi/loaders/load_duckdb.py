@@ -1,6 +1,10 @@
 import pandas as pd
 
-from openweather_aqi.constants import DUCKDB_PATH
+from openweather_aqi.constants import (
+    AIR_POLLUTANTS,
+    AQI_RELATED_POLLUTANTS,
+    DUCKDB_PATH,
+)
 from openweather_aqi.utils import (
     connect_duckdb,
     download_clean_from_storage,
@@ -53,25 +57,14 @@ class DuckDBLoader:
         df = df.merge(dim_city, on=["city", "country", "lon", "lat"], how="left")
         df = df.merge(dim_time, on="datetime", how="left")
 
-        aqi_related_pollutants: list[str] = [
-            "co",
-            "no2",
-            "o3",
-            "so2",
-            "pm2_5",
-            "pm10",
-        ]
-
         fact_measurements: pd.DataFrame = df[
             [
                 "city_id",
                 "time_id",
                 "aqi",
                 "aqi_category",
-                "no",
-                "nh3",
-                *aqi_related_pollutants,
-                *(f"{pol}_label" for pol in aqi_related_pollutants),
+                *AIR_POLLUTANTS,
+                *(f"{pol}_category" for pol in AQI_RELATED_POLLUTANTS),
             ]
         ].copy()
 

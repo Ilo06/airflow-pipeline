@@ -20,7 +20,7 @@ class HistoricalExtractor:
     def __init__(self):
         self.api_key: str | None = OPENWEATHER_API_KEY
         if not self.api_key:
-            raise ValueError("No OpenWeather API Key found")
+            raise ValueError("[ERROR] No OpenWeather API Key found")
         self.supabase: Client = get_supabase_client()
 
     def _get_historical_aqi(
@@ -37,7 +37,7 @@ class HistoricalExtractor:
 
     def extract(self, end_datetime: datetime) -> None:
         if not end_datetime:
-            raise ValueError("HistoricalExtractor need an end datetime")
+            raise ValueError("[ERROR] HistoricalExtractor need an end datetime")
 
         local_hist = [f for f in list_local_raw_files() if f.startswith("hist")]
         start_date = end_datetime - timedelta(days=365)
@@ -48,7 +48,7 @@ class HistoricalExtractor:
         )
         if len(local_hist) >= len(CITIES) * expected_months:
             print(
-                f"Historical data already exists locally ({len(local_hist)} files), skipping."
+                f"[INFO] Historical data already exists locally ({len(local_hist)} files), skipping."
             )
             return
 
@@ -70,11 +70,11 @@ class HistoricalExtractor:
             ]
             if len(existing) >= expected_months:
                 print(
-                    f"Skipping {city}: {len(existing)}/{expected_months} month(s) covered"
+                    f"[INFO] Skipping {city}: {len(existing)}/{expected_months} month(s) covered"
                 )
                 continue
 
-            print(f"Fetching historical data for {city} ({country})...")
+            print(f"[INFO] Fetching historical data for {city} ({country})...")
 
             df = pd.DataFrame(
                 [
@@ -100,9 +100,9 @@ class HistoricalExtractor:
                 )
                 save_raw_to_local_storage(filename, month_df.drop(columns=["date"]))
 
-                print(f"  Uploaded and Saved: {filename} ({len(month_df)} rows)")
+                print(f"[INFO]   Uploaded and Saved: {filename} ({len(month_df)} rows)")
 
-        print("Historical extraction complete.")
+        print("[INFO] Historical extraction complete.")
 
 
 def _filter_historical_csv(filenames: list[str]) -> set[str]:

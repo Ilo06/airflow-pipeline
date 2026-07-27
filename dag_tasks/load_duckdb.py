@@ -1,0 +1,66 @@
+import pandas as pd
+from constants import DUCKDB_PATH
+from utils import get_supabase_client, download_clean_from_storage, connect_duckdb
+
+
+class DuckDBLoader:
+    def __init__(self):
+        self.supabase = get_supabase_client()
+        self.path = DUCKDB_PATH
+
+    def load_duckdb(self):
+        df = download_clean_from_storage(self.supabase)
+        df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
+
+        con = connect_duckdb(read_only=False)
+
+        dim_city = df[["city", "country"]].drop_duplicates().reset_index(drop=True)
+        dim_city.insert(0, "city_id", range(1, len(dim_city) + 1))
+
+        dim_time = (
+            df[["datetime"]]
+            .drop_duplicates()
+            .dropna()
+            .sort_values("datetime")
+            .reset_index(drop=True)
+        )
+        dim_time.insert(0, "time_id", range(1, len(dim_time) + 1))
+        dim_time["hour"] = dim_time["datetime"].dt.hour
+        dim_time["day"] = dim_time["datetime"].dt.day
+        dim_time["month"] = dim_time["datetime"].dt.month
+        dim_time["year"] = dim_time["datetime"].dt.year
+        dim_time["day_of_week"] = dim_time["datetime"].dt.day_name()
+        dim_time["is_weekend"] = dim_time["day_of_week"].isin(["Saturday", "Sunday"])
+
+        df = df.merge(dim_city, on=["city", "country"], how="left")
+        df = df.merge(dim_time, on="datetime", how="left")
+
+        fact_measurements = df[
+            [
+                "city_id",
+                "time_id",
+                "aqi",
+                "aqi_category",
+                "co",
+                "no",
+                "no2",
+                "o3",
+                "so2",
+                "pm2_5",
+                "pm10",
+                "nh3",
+            ]
+        ].copy()
+
+        con.execute("DROP TABLE IF EXISTS dim_city")
+        con.execute("DROP TABLE IF EXISTS dim_time")
+        con.execute("DROP TABLE IF EXISTS fact_measurements")
+
+        con.execute("CREATE TABLE dim_city AS SELECT * FROM dim_city")
+        con.execute("CREATE TABLE dim_time AS SELECT * FROM dim_time")
+        con.execute("CREATE TABLE fact_measurements AS SELECT * FROM fact_measurements")
+
+        con.close()
+        print(
+            f"DuckDB loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
+        )

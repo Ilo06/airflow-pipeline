@@ -2,6 +2,7 @@ from typing import Any
 from pathlib import Path
 import hashlib
 import io
+import duckdb
 import pandas as pd
 from datetime import datetime, timezone
 from constants import (
@@ -11,6 +12,7 @@ from constants import (
     RAW_DIR,
     CLEAN_DIR,
     LOCAL_RAW_DIR,
+    DUCKDB_PATH,
 )
 from supabase import Client, create_client
 
@@ -112,6 +114,19 @@ def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
     return pd.read_csv(LOCAL_RAW_DIR / filename)
 
 
+def download_clean_from_storage(supabase: Client) -> pd.DataFrame:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("Invalid Supabase Bucket Name")
+
+    return pd.read_csv(
+        io.BytesIO(
+            supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
+                f"{CLEAN_DIR}/cities_aqi.csv"
+            )
+        )
+    )
+
+
 def compute_local_file_hash(filepath: Path) -> str:
     h = hashlib.md5()
     with open(filepath, "rb") as f:
@@ -168,3 +183,8 @@ def _download_and_save(supabase: Client, filename: str) -> None:
     Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
     data = download_raw_bytes_from_storage(supabase, filename)
     (LOCAL_RAW_DIR / filename).write_bytes(data)
+
+
+def connect_duckdb(read_only: bool):
+    Path.mkdir(DUCKDB_PATH.parent, exist_ok=True)
+    return duckdb.connect(str(DUCKDB_PATH), read_only=read_only)

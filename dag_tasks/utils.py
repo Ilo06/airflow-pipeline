@@ -1,5 +1,6 @@
 from typing import Any
 from pathlib import Path
+import hashlib
 import io
 import pandas as pd
 from datetime import datetime, timezone
@@ -89,3 +90,11 @@ def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes:
 
 def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
     return pd.read_csv(LOCAL_RAW_DIR / filename)
+
+
+def compute_local_file_hash(filepath: Path) -> str:
+    h = hashlib.md5()
+    with open(filepath, "rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    return h.hexdigest()

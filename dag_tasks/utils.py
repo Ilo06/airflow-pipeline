@@ -98,3 +98,53 @@ def compute_local_file_hash(filepath: Path) -> str:
         for chunk in iter(lambda: f.read(8192), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
+    bucket_files = list_supabase_raw_files(supabase)
+    local_files = (
+        {f.name for f in LOCAL_RAW_DIR.glob("*.csv")}
+        if LOCAL_RAW_DIR.exists()
+        else set()
+    )
+
+    bucket_names = set(bucket_files.keys())
+
+    for filename in bucket_names:
+        local_path = LOCAL_RAW_DIR / filename
+        meta = bucket_files[filename]
+        bucket_size = meta["size"]
+        bucket_etag = meta["eTag"].strip('"')
+
+        if filename not in local_files:
+            print(f"  Downloading (missing locally): {filename}")
+            _download_and_save(supabase, filename)
+            continue
+
+        local_size = local_path.stat().st_size
+        if local_size != bucket_size:
+            print(f"  Downloading (size mismatch): {filename}")
+            local_path.unlink()
+            _download_and_save(supabase, filename)
+            continue
+
+        local_hash = compute_local_file_hash(local_path)
+        if local_hash != bucket_etag:
+            print(f"  Downloading (hash mismatch): {filename}")
+            local_path.unlink()
+            _download_and_save(supabase, filename)
+        else:
+            print(f"  Cached (up to date): {filename}")
+
+    orphans = local_files - bucket_names
+    for orphan in orphans:
+        print(f"  Removing orphan: {orphan}")
+        (LOCAL_RAW_DIR / orphan).unlink()
+
+    return sorted(bucket_names)
+
+
+def _download_and_save(supabase: Client, filename: str) -> None:
+    Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
+    data = download_raw_bytes_from_storage(supabase, filename)
+    (LOCAL_RAW_DIR / filename).write_bytes(data)

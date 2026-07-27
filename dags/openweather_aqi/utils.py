@@ -1,22 +1,24 @@
-import requests
 import hashlib
-import duckdb
 import io
-import pandas as pd
-from typing import Any
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
+
+import duckdb
+import pandas as pd
+import requests
 from supabase import Client, create_client
-from datetime import datetime, timezone, timedelta
+
 from openweather_aqi.constants import (
+    CLEAN_CSV_FILENAME,
+    CLEAN_DIR,
+    DUCKDB_PATH,
+    LOCAL_CLEAN_DIR,
+    LOCAL_RAW_DIR,
+    RAW_DIR,
+    SUPABASE_BUCKET_NAME,
     SUPABASE_KEY,
     SUPABASE_URL,
-    SUPABASE_BUCKET_NAME,
-    RAW_DIR,
-    CLEAN_DIR,
-    LOCAL_RAW_DIR,
-    LOCAL_CLEAN_DIR,
-    CLEAN_CSV_FILENAME,
-    DUCKDB_PATH,
 )
 
 
@@ -78,11 +80,15 @@ def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
     }
 
 
-def get_city_day_data(self, day: datetime, city_info: dict[str, str | int | float]) -> pd.DataFrame:
-    start_ts: int = int(datetime(day.year, day.month, day.day, 0, 0, 0).timestamp())
+def get_city_day_data(
+    self, day: datetime, city_info: dict[str, str | int | float]
+) -> pd.DataFrame:
+    start_ts: int = int(
+        datetime(day.year, day.month, day.day, 0, 0, 0, tzinfo=timezone.utc).timestamp()
+    )
     end_ts: int = int(
         (
-            datetime(day.year, day.month, day.day, 0, 0, 0)
+            datetime(day.year, day.month, day.day, 0, 0, 0, tzinfo=timezone.utc)
             + timedelta(hours=23, minutes=30)
         ).timestamp()
     )
@@ -229,7 +235,11 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
         else:
             print(f"  Cached (up to date): {filename}")
 
-    local_files_after = {f.name for f in LOCAL_RAW_DIR.glob("*.csv")} if LOCAL_RAW_DIR.exists() else set()
+    local_files_after = (
+        {f.name for f in LOCAL_RAW_DIR.glob("*.csv")}
+        if LOCAL_RAW_DIR.exists()
+        else set()
+    )
     orphans = local_files_after - bucket_names
     for orphan in orphans:
         print(f"  Removing orphan: {orphan}")

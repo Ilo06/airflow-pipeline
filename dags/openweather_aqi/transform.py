@@ -1,12 +1,13 @@
-import pandas as pd
 import numpy as np
-from openweather_aqi.constants import OPENWEATHER_BOUNDS, CLEAN_CSV_FILENAME
+import pandas as pd
+
+from openweather_aqi.constants import CLEAN_CSV_FILENAME, OPENWEATHER_BOUNDS
 from openweather_aqi.utils import (
-    read_raw_from_local_storage,
     get_supabase_client,
-    sync_raw_files_from_bucket,
-    save_clean_to_storage,
+    read_raw_from_local_storage,
     save_clean_to_local_storage,
+    save_clean_to_storage,
+    sync_raw_files_from_bucket,
 )
 
 

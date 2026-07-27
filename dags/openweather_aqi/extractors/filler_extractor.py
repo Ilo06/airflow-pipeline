@@ -1,14 +1,16 @@
+from datetime import datetime, timedelta, timezone
+
 from supabase import Client
-from datetime import datetime, timezone, timedelta
-from openweather_aqi.constants import OPENWEATHER_API_KEY, CITIES
+
+from openweather_aqi.constants import CITIES, OPENWEATHER_API_KEY
 from openweather_aqi.utils import (
-    get_supabase_client,
     get_city_day_data,
-    sync_raw_files_from_bucket,
+    get_supabase_client,
     list_local_raw_files,
     raw_filename,
-    save_raw_to_storage,
     save_raw_to_local_storage,
+    save_raw_to_storage,
+    sync_raw_files_from_bucket,
 )
 
 
@@ -21,7 +23,9 @@ class FillerExtractor:
 
     def fill_missing(self):
         now = datetime.now(timezone.utc)
-        today: datetime = datetime(now.year, now.month, now.day, 0, 0, 0, 0)
+        today: datetime = datetime(
+            now.year, now.month, now.day, 0, 0, 0, 0, tzinfo=timezone.utc
+        )
 
         sync_raw_files_from_bucket(self.supabase)
         existing_files = list_local_raw_files()

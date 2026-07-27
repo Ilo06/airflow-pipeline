@@ -1,17 +1,15 @@
-from datetime import timedelta, datetime
-from airflow.sdk import DAG
-from airflow.providers.standard.operators.python import PythonOperator
+from datetime import datetime, timedelta, timezone
 
-from openweather_aqi.extractors.historical_extractor import HistoricalExtractor
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.sdk import DAG
 from openweather_aqi.extractors.aqi_extractor import AQIExtractor
 from openweather_aqi.extractors.filler_extractor import FillerExtractor
-
-from openweather_aqi.transform import AQITransformer
-
+from openweather_aqi.extractors.historical_extractor import HistoricalExtractor
 from openweather_aqi.loaders.load_duckdb import DuckDBLoader
 from openweather_aqi.loaders.load_supabase import SupabaseDBLoader
+from openweather_aqi.transform import AQITransformer
 
-START_DATE_TIME = datetime(2026, 7, 1, 0, 0, 0)
+START_DATE_TIME = datetime(2026, 7, 1, 0, 0, 0, tzinfo=timezone.utc)
 
 historical_extractor = HistoricalExtractor()
 aqi_extractor = AQIExtractor()

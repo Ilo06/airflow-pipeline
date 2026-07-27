@@ -1,12 +1,14 @@
 from datetime import datetime, timezone
+
 from supabase import Client
-from openweather_aqi.constants import OPENWEATHER_API_KEY, CITIES
+
+from openweather_aqi.constants import CITIES, OPENWEATHER_API_KEY
 from openweather_aqi.utils import (
     get_city_day_data,
     get_supabase_client,
     raw_filename,
-    save_raw_to_storage,
     save_raw_to_local_storage,
+    save_raw_to_storage,
 )
 
 

@@ -1,6 +1,6 @@
 import pandas as pd
-from constants import DUCKDB_PATH
-from utils import (
+from openweather_aqi.constants import DUCKDB_PATH
+from openweather_aqi.utils import (
     get_supabase_client,
     download_clean_from_storage,
     connect_duckdb,

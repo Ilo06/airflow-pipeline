@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from supabase import Client
-from constants import OPENWEATHER_API_KEY, CITIES
-from utils import (
+from openweather_aqi.constants import OPENWEATHER_API_KEY, CITIES
+from openweather_aqi.utils import (
     get_city_day_data,
     get_supabase_client,
     raw_filename,

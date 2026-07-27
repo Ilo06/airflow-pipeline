@@ -1,6 +1,6 @@
 from sqlalchemy import create_engine
-from utils import connect_duckdb
-from constants import SUPABASE_DB_URL
+from openweather_aqi.utils import connect_duckdb
+from openweather_aqi.constants import SUPABASE_DB_URL
 
 
 class SupabaseDBLoader:

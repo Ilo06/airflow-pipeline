@@ -7,7 +7,7 @@ from typing import Any
 from pathlib import Path
 from supabase import Client, create_client
 from datetime import datetime, timezone, timedelta
-from constants import (
+from openweather_aqi.constants import (
     SUPABASE_KEY,
     SUPABASE_URL,
     SUPABASE_BUCKET_NAME,

@@ -30,3 +30,16 @@ def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
 
 def raw_filename(date_str: str, country: str, city: str) -> str:
     return f"{date_str}_{country}_{city.replace(' ', '_')}.csv"
+
+def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> None:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("Invalid Supabase Bucket Name")
+
+    buffer = io.StringIO()
+    df.to_csv(buffer, index=False)
+    buffer.seek(0)
+    supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
+        path=f"{RAW_DIR}/{filename}",
+        file=buffer,
+        file_options={"content-type": "text/csv", "upsert": "true"},
+    )

@@ -9,6 +9,7 @@ from constants import (
     SUPABASE_URL,
     SUPABASE_BUCKET_NAME,
     RAW_DIR,
+    CLEAN_DIR,
     LOCAL_RAW_DIR,
 )
 from supabase import Client, create_client
@@ -60,6 +61,25 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
 def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
     Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
     df.to_csv((LOCAL_RAW_DIR / filename), index=False, encoding="utf-8")
+
+
+def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("Invalid Supabase Bucket Name")
+
+    buffer = io.StringIO()
+    df.to_csv(buffer, index=False)
+    buffer.seek(0)
+    supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
+        path=f"{CLEAN_DIR}/cities_aqi.csv",
+        file=buffer,
+        file_options={"content-type": "text/csv", "upsert": "true"},
+    )
+
+
+def save_clean_to_local_storage(df: pd.DataFrame) -> None:
+    Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
+    df.to_csv((LOCAL_RAW_DIR / "cities_aqi.csv"), index=False, encoding="utf-8")
 
 
 def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:

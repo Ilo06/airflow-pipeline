@@ -3,6 +3,8 @@ from utils import (
     read_raw_from_local_storage,
     get_supabase_client,
     sync_raw_files_from_bucket,
+    save_clean_to_storage,
+    save_clean_to_local_storage,
 )
 
 
@@ -25,7 +27,10 @@ class AQITransformer:
         combined = _format_string(combined)
         combined = _sort_by_date(combined)
 
-        print(f"Combined {len(combined)} raw rows.")
+        save_clean_to_storage(self.supabase, combined)
+        save_clean_to_local_storage(combined)
+
+        print(f"Clean data saved: cities_aqi.csv ({len(combined)} rows)")
 
 
 def _format_string(df: pd.DataFrame) -> pd.DataFrame:

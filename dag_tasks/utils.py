@@ -1,6 +1,15 @@
 from typing import Any
+from pathlib import Path
+import io
+import pandas as pd
 from datetime import datetime, timezone
-from constants import SUPABASE_KEY, SUPABASE_URL
+from constants import (
+    SUPABASE_KEY,
+    SUPABASE_URL,
+    SUPABASE_BUCKET_NAME,
+    RAW_DIR,
+    LOCAL_RAW_DIR,
+)
 from supabase import Client, create_client
 
 
@@ -28,8 +37,10 @@ def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
         "nh3": record["components"]["nh3"],
     }
 
+
 def raw_filename(date_str: str, country: str, city: str) -> str:
     return f"{date_str}_{country}_{city.replace(' ', '_')}.csv"
+
 
 def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> None:
     if not SUPABASE_BUCKET_NAME:
@@ -43,3 +54,26 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
         file=buffer,
         file_options={"content-type": "text/csv", "upsert": "true"},
     )
+
+
+def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
+    Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
+    df.to_csv((LOCAL_RAW_DIR / filename), index=False, encoding="utf-8")
+
+
+def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
+    if SUPABASE_BUCKET_NAME is None:
+        raise ValueError("Invalid Supabase Bucket Name")
+    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(path=f"{RAW_DIR}/")
+    return {
+        f["name"]: {
+            "eTag": f.get("metadata", {}).get("eTag", ""),
+            "size": f.get("metadata", {}).get("size", 0),
+        }
+        for f in files
+        if f.get("name", "").endswith(".csv")
+    }
+
+
+def list_local_raw_files() -> list[str]:
+    return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]

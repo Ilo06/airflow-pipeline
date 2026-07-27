@@ -22,9 +22,9 @@ DUCKDB_PATH = CURRENT_PATH / "data" / "warehouse.duckdb"
 CITIES = [
     {"city": "Antananarivo", "country": "MG", "lat": -18.8792, "lon": 47.5079},
     {"city": "Paris", "country": "FR", "lat": 48.8566, "lon": 2.3522},
+    {"city": "London", "country": "GB", "lat": 51.5074, "lon": -0.1278},
     {"city": "Tokyo", "country": "JP", "lat": 35.6762, "lon": 139.6503},
-    {"city": "New Delhi", "country": "IN", "lat": 28.6139, "lon": 77.2090},
-    {"city": "Zurich", "country": "CH", "lat": 47.3769, "lon": 8.5417},
+    {"city": "New York", "country": "US", "lat": 40.7128, "lon": -74.0060},
 ]
 
 RAW_FIELDS = [

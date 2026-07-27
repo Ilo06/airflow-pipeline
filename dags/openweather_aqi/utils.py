@@ -1,10 +1,11 @@
 import hashlib
 import duckdb
-from typing import Any
-from pathlib import Path
 import io
 import pandas as pd
-from datetime import datetime, timezone
+from typing import Any
+from pathlib import Path
+from supabase import Client, create_client
+from datetime import datetime, timezone, timedelta
 from constants import (
     SUPABASE_KEY,
     SUPABASE_URL,
@@ -16,7 +17,6 @@ from constants import (
     CLEAN_CSV_FILENAME,
     DUCKDB_PATH,
 )
-from supabase import Client, create_client
 
 
 def get_supabase_client() -> Client:
@@ -28,7 +28,9 @@ def get_supabase_client() -> Client:
 def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
     if SUPABASE_BUCKET_NAME is None:
         raise ValueError("Invalid Supabase Bucket Name")
-    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(path=f"{RAW_DIR}/")
+    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(
+        path=f"{RAW_DIR}/", options={"limit": 1000}
+    )
     return {
         f["name"]: {
             "eTag": f.get("metadata", {}).get("eTag", ""),
@@ -70,12 +72,12 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
 
-    buffer = io.StringIO()
+    buffer = io.BytesIO()
     df.to_csv(buffer, index=False)
     buffer.seek(0)
     supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
         path=f"{RAW_DIR}/{filename}",
-        file=buffer,
+        file=buffer.getvalue(),
         file_options={"content-type": "text/csv", "upsert": "true"},
     )
 
@@ -84,12 +86,12 @@ def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
 
-    buffer = io.StringIO()
+    buffer = io.BytesIO()
     df.to_csv(buffer, index=False)
     buffer.seek(0)
     supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
         path=f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}",
-        file=buffer,
+        file=buffer.getvalue(),
         file_options={"content-type": "text/csv", "upsert": "true"},
     )
 
@@ -181,7 +183,8 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
         else:
             print(f"  Cached (up to date): {filename}")
 
-    orphans = local_files - bucket_names
+    local_files_after = {f.name for f in LOCAL_RAW_DIR.glob("*.csv")} if LOCAL_RAW_DIR.exists() else set()
+    orphans = local_files_after - bucket_names
     for orphan in orphans:
         print(f"  Removing orphan: {orphan}")
         (LOCAL_RAW_DIR / orphan).unlink()

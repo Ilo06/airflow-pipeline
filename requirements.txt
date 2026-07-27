@@ -1,0 +1,8 @@
+apache-airflow
+pandas
+numpy
+requests
+python-dotenv
+supabase
+duckdb
+sqlalchemy

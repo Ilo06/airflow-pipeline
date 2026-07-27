@@ -1,9 +1,8 @@
+from datetime import datetime, timezone
 from supabase import Client
-import pandas as pd
-import requests
 from constants import OPENWEATHER_API_KEY, CITIES
 from utils import (
-    parse_city_aqi_data,
+    get_city_day_data,
     get_supabase_client,
     raw_filename,
     save_raw_to_storage,
@@ -18,32 +17,20 @@ class AQIExtractor:
             raise ValueError("No OpenWeather API Key found")
         self.supabase: Client = get_supabase_client()
 
-    def _get_current_aqi(self, lat: float, lon: float) -> dict:
-        url = (
-            f"https://api.openweathermap.org/data/2.5/air_pollution"
-            f"?lat={lat}&lon={lon}&appid={self.api_key}"
-        )
-        response = requests.get(url)
-        response.raise_for_status()
-        data = response.json()
-        return data if data else {}
-
     def extract(self) -> None:
+        now = datetime.now(timezone.utc)
+        today_start: datetime = datetime(now.year, now.month, now.day, 0, 0, 0)
         for item in CITIES:
-            city = str(item["city"])
-            country = str(item["country"])
-            lat = float(item["lat"])
-            lon = float(item["lon"])
+            df = get_city_day_data(self, today_start, item)
 
-            df = pd.DataFrame(
-                [parse_city_aqi_data(city, country, self._get_current_aqi(lat, lon))]
+            filename = raw_filename(
+                today_start.strftime("%Y-%m-%d"),
+                df["country"].iloc[0],
+                df["city"].iloc[0],
             )
-            date_str = df["datetime"].item()
-
-            filename = raw_filename(date_str, country, city)
             save_raw_to_storage(self.supabase, filename, df)
             save_raw_to_local_storage(filename, df)
 
             print(f"Uploaded and saved: {filename}")
 
-        print("Current AQI saved")
+        print("Today latest data saved")

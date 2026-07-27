@@ -1,3 +1,4 @@
+import requests
 import hashlib
 import duckdb
 import io
@@ -45,6 +46,19 @@ def list_local_raw_files() -> list[str]:
     return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]
 
 
+def get_historical_aqi(
+    self, lat: float, lon: float, start: int, end: int
+) -> list[dict]:
+    url = (
+        f"https://api.openweathermap.org/data/2.5/air_pollution/history"
+        f"?lat={lat}&lon={lon}&start={start}&end={end}&appid={self.api_key}"
+    )
+    response = requests.get(url)
+    response.raise_for_status()
+    data = response.json()
+    return data.get("list", [])
+
+
 def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
     return {
         "city": city,
@@ -62,6 +76,38 @@ def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
         "pm10": record["components"]["pm10"],
         "nh3": record["components"]["nh3"],
     }
+
+
+def get_city_day_data(self, day: datetime, city_info: dict[str, str | int | float]) -> pd.DataFrame:
+    start_ts: int = int(datetime(day.year, day.month, day.day, 0, 0, 0).timestamp())
+    end_ts: int = int(
+        (
+            datetime(day.year, day.month, day.day, 0, 0, 0)
+            + timedelta(hours=23, minutes=30)
+        ).timestamp()
+    )
+
+    city = str(city_info["city"])
+    country = str(city_info["country"])
+    lat = float(city_info["lat"])
+    lon = float(city_info["lon"])
+
+    return pd.DataFrame(
+        [
+            parse_city_aqi_data(
+                city,
+                country,
+                r,
+            )
+            for r in get_historical_aqi(
+                self=self,
+                lat=lat,
+                lon=lon,
+                start=start_ts,
+                end=end_ts,
+            )
+        ]
+    )
 
 
 def raw_filename(date_str: str, country: str, city: str) -> str:

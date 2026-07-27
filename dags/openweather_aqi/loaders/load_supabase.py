@@ -2,15 +2,21 @@ import pandas as pd
 from sqlalchemy import create_engine
 
 from openweather_aqi.constants import SUPABASE_DB_URL
+from openweather_aqi.loaders.load_duckdb import DuckDBLoader
 from openweather_aqi.utils import connect_duckdb
 
 
 class SupabaseDBLoader:
     def load_supabase(self):
         if not SUPABASE_DB_URL:
-            raise ValueError("Supabase DB URL not set")
+            raise ValueError("[ERROR] Supabase DB URL not set")
 
-        con = connect_duckdb(read_only=True)
+        try:
+            con = connect_duckdb(read_only=True)
+        except FileNotFoundError:
+            print("[WARN] No warehouse.duckdb file found, loading DuckDB first")
+            DuckDBLoader().load_duckdb()
+            con = connect_duckdb(read_only=True)
 
         dim_city: pd.DataFrame = con.execute("SELECT * FROM dim_city").fetchdf()
         dim_time: pd.DataFrame = con.execute("SELECT * FROM dim_time").fetchdf()
@@ -29,5 +35,5 @@ class SupabaseDBLoader:
         )
 
         print(
-            f"Supabase loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
+            f"[INFO] Supabase loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
         )

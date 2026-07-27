@@ -24,16 +24,20 @@ from openweather_aqi.constants import (
 
 def get_supabase_client() -> Client:
     if SUPABASE_KEY is None or SUPABASE_URL is None:
-        raise ValueError("Invalid Supabase credentials")
+        raise ValueError("[ERROR] Invalid Supabase credentials")
     return create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
 def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
     if SUPABASE_BUCKET_NAME is None:
-        raise ValueError("Invalid Supabase Bucket Name")
-    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(
-        path=f"{RAW_DIR}/", options={"limit": 1000}
-    )
+        raise ValueError("[ERROR] Invalid Supabase Bucket Name")
+    try:
+        files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(
+            path=f"{RAW_DIR}/", options={"limit": 1000}
+        )
+    except Exception:  # noqa: BLE001
+        raise ValueError("[ERROR] Failed to list bucket files, aborting")
+
     return {
         f["name"]: {
             "eTag": f.get("metadata", {}).get("eTag", ""),
@@ -126,51 +130,65 @@ def raw_filename(date_str: str, country: str, city: str) -> str:
 
 def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> None:
     if not SUPABASE_BUCKET_NAME:
-        raise ValueError("Invalid Supabase Bucket Name")
+        raise ValueError("[ERROR] Invalid Supabase Bucket Name")
 
     buffer = io.BytesIO()
     df.to_csv(buffer, index=False)
     buffer.seek(0)
-    supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
-        path=f"{RAW_DIR}/{filename}",
-        file=buffer.getvalue(),
-        file_options={"content-type": "text/csv", "upsert": "true"},
-    )
+    try:
+        supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
+            path=f"{RAW_DIR}/{filename}",
+            file=buffer.getvalue(),
+            file_options={"content-type": "text/csv", "upsert": "true"},
+        )
+    except Exception:
+        raise RuntimeError(
+            f"[ERROR] Failed to upload raw {filename} to storage, aborting"
+        )
 
 
 def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
     if not SUPABASE_BUCKET_NAME:
-        raise ValueError("Invalid Supabase Bucket Name")
+        raise ValueError("[ERROR] Invalid Supabase Bucket Name")
 
     buffer = io.BytesIO()
     df.to_csv(buffer, index=False)
     buffer.seek(0)
-    supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
-        path=f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}",
-        file=buffer.getvalue(),
-        file_options={"content-type": "text/csv", "upsert": "true"},
-    )
-
-
-def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes:
-    if not SUPABASE_BUCKET_NAME:
-        raise ValueError("Invalid Supabase Bucket Name")
-
-    filepath = f"{RAW_DIR}/{filename}"
-    return supabase.storage.from_(SUPABASE_BUCKET_NAME).download(filepath)
-
-
-def download_clean_from_storage(supabase: Client) -> pd.DataFrame:
-    if not SUPABASE_BUCKET_NAME:
-        raise ValueError("Invalid Supabase Bucket Name")
-
-    return pd.read_csv(
-        io.BytesIO(
-            supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
-                f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}"
-            )
+    try:
+        supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
+            path=f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}",
+            file=buffer.getvalue(),
+            file_options={"content-type": "text/csv", "upsert": "true"},
         )
-    )
+    except Exception:
+        raise RuntimeError("[ERROR] Failed to upload clean to storage, aborting")
+
+
+def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes | None:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("[ERROR] Invalid Supabase Bucket Name")
+
+    try:
+        raw_bytes = supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
+            f"{RAW_DIR}/{filename}"
+        )
+    except Exception:  # noqa: BLE001
+        print(f"[WARN] Could not download raw file bytes for {filename}")
+        return None
+    return raw_bytes
+
+
+def download_clean_from_storage(supabase: Client) -> pd.DataFrame | None:
+    if not SUPABASE_BUCKET_NAME:
+        raise ValueError("[ERROR] Invalid Supabase Bucket Name")
+
+    try:
+        file_bytes = supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
+            f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}"
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    return pd.read_csv(io.BytesIO(file_bytes))
 
 
 def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
@@ -180,7 +198,7 @@ def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
 
 def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
     if not LOCAL_RAW_DIR.exists():
-        Path.mkdir(LOCAL_CLEAN_DIR, parents=True)
+        Path.mkdir(LOCAL_RAW_DIR, parents=True)
     return pd.read_csv(LOCAL_RAW_DIR / filename)
 
 
@@ -220,24 +238,24 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
         bucket_etag = meta["eTag"].strip('"')
 
         if filename not in local_files:
-            print(f"  Downloading (missing locally): {filename}")
+            print(f"[INFO]   Downloading (missing locally): {filename}")
             _download_and_save(supabase, filename)
             continue
 
         local_size = local_path.stat().st_size
         if local_size != bucket_size:
-            print(f"  Downloading (size mismatch): {filename}")
+            print(f"[INFO]   Downloading (size mismatch): {filename}")
             local_path.unlink()
             _download_and_save(supabase, filename)
             continue
 
         local_hash = compute_local_file_hash(local_path)
         if local_hash != bucket_etag:
-            print(f"  Downloading (hash mismatch): {filename}")
+            print(f"[INFO]   Downloading (hash mismatch): {filename}")
             local_path.unlink()
             _download_and_save(supabase, filename)
         else:
-            print(f"  Cached (up to date): {filename}")
+            print(f"[INFO]   Cached (up to date): {filename}")
 
     local_files_after = (
         {f.name for f in LOCAL_RAW_DIR.glob("*.csv")}
@@ -246,7 +264,7 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
     )
     orphans = local_files_after - bucket_names
     for orphan in orphans:
-        print(f"  Removing orphan: {orphan}")
+        print(f"[WARN]   Removing orphan: {orphan}")
         (LOCAL_RAW_DIR / orphan).unlink()
 
     return sorted(bucket_names)
@@ -255,9 +273,13 @@ def sync_raw_files_from_bucket(supabase: Client) -> list[str]:
 def _download_and_save(supabase: Client, filename: str) -> None:
     Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
     data = download_raw_bytes_from_storage(supabase, filename)
+    if data is None:
+        return
     (LOCAL_RAW_DIR / filename).write_bytes(data)
 
 
 def connect_duckdb(read_only: bool) -> duckdb.DuckDBPyConnection:
+    if not (Path(DUCKDB_PATH).exists() and Path(DUCKDB_PATH).is_file()) and read_only:
+        raise FileNotFoundError("[ERROR] Could not find warehouse.duckdb file")
     Path.mkdir(DUCKDB_PATH.parent, exist_ok=True)
     return duckdb.connect(str(DUCKDB_PATH), read_only=read_only)

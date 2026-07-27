@@ -21,6 +21,9 @@ class DuckDBLoader:
             if local_clean is not None
             else download_clean_from_storage(self.supabase)
         )
+        if df is None or df.empty:
+            raise ValueError("[ERROR] No clean data available. Run transform first.")
+
         df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
 
         con = connect_duckdb(read_only=False)
@@ -82,5 +85,5 @@ class DuckDBLoader:
 
         con.close()
         print(
-            f"DuckDB loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
+            f"[INFO] DuckDB loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
         )

@@ -18,7 +18,7 @@ class FillerExtractor:
     def __init__(self):
         self.api_key: str | None = OPENWEATHER_API_KEY
         if not self.api_key:
-            raise ValueError("No OpenWeather API Key found")
+            raise ValueError("[ERROR] No OpenWeather API Key found")
         self.supabase: Client = get_supabase_client()
 
     def fill_missing(self):
@@ -42,9 +42,12 @@ class FillerExtractor:
                 if fname in existing_files:
                     continue
 
-                print(f"{city}: missing {date_str} data, fetching...")
+                print(f"[INFO] {city}: missing {date_str} data, fetching...")
                 df = get_city_day_data(self, t, item)
+                if df is None or df.empty:
+                    print(f"[WARN] No data fetched for {city}, {country} on {date_str}")
+                    continue
 
                 save_raw_to_storage(self.supabase, fname, df)
                 save_raw_to_local_storage(fname, df)
-                print(f"  Filled and uploaded: {fname}")
+                print(f"[INFO]   Filled and uploaded: {fname}")

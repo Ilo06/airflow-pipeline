@@ -19,13 +19,16 @@ class AQITransformer:
         csv_files = sync_raw_files_from_bucket(self.supabase)
 
         if not csv_files:
-            print("No raw files to process.")
+            print("[WARN] No raw files to process.")
             return
 
         data_frames: list[pd.DataFrame] = [
             read_raw_from_local_storage(filename) for filename in csv_files
         ]
         combined = pd.concat(data_frames, ignore_index=True)
+        if combined is None or combined.empty:
+            print("[WARN] No raw data to transform")
+            return
 
         combined = _format_string(combined)
         combined = _fill_missing_coordinates(combined)
@@ -37,7 +40,7 @@ class AQITransformer:
         save_clean_to_storage(self.supabase, combined)
         save_clean_to_local_storage(combined)
 
-        print(f"Clean data saved: {CLEAN_CSV_FILENAME} ({len(combined)} rows)")
+        print(f"[INFO] Clean data saved: {CLEAN_CSV_FILENAME} ({len(combined)} rows)")
 
 
 def _fill_missing_coordinates(df: pd.DataFrame) -> pd.DataFrame:

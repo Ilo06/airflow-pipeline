@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from supabase import Client
 
-from openweather_aqi.constants import CITIES, OPENWEATHER_API_KEY
+from openweather_aqi.constants import CITIES, FILLING_DAYS_COUNT, OPENWEATHER_API_KEY
 from openweather_aqi.utils import (
     get_city_day_data,
     get_supabase_client,
@@ -34,8 +34,8 @@ class FillerExtractor:
             city = str(item["city"])
             country = str(item["country"])
 
-            for delta in [1, 2]:
-                t = today - timedelta(days=delta)
+            for delta in range(FILLING_DAYS_COUNT):
+                t = today - timedelta(days=(delta + 1))
                 date_str = t.replace(minute=0, second=0).strftime("%Y-%m-%d")
                 fname = raw_filename(date_str, country, city)
 

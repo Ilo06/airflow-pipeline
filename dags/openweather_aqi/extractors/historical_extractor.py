@@ -4,7 +4,12 @@ import pandas as pd
 import requests
 from supabase import Client
 
-from openweather_aqi.constants import CITIES, OPENWEATHER_API_KEY
+from openweather_aqi.constants import (
+    BACKFILL_DAYS_COUNT,
+    BACKFILL_END_DATE,
+    CITIES,
+    OPENWEATHER_API_KEY,
+)
 from openweather_aqi.utils import (
     get_supabase_client,
     list_local_raw_files,
@@ -35,12 +40,11 @@ class HistoricalExtractor:
         data = response.json()
         return data.get("list", [])
 
-    def extract(self, end_datetime: datetime) -> None:
-        if not end_datetime:
-            raise ValueError("[ERROR] HistoricalExtractor need an end datetime")
+    def extract(self) -> None:
+        end_datetime: datetime = BACKFILL_END_DATE
 
         local_hist = [f for f in list_local_raw_files() if f.startswith("hist")]
-        start_date = end_datetime - timedelta(days=365)
+        start_date = end_datetime - timedelta(days=BACKFILL_DAYS_COUNT)
         expected_months = (
             (end_datetime.year - start_date.year) * 12
             + (end_datetime.month - start_date.month)
@@ -53,7 +57,7 @@ class HistoricalExtractor:
             return
 
         unix_now_ts = int(end_datetime.astimezone(timezone.utc).timestamp())
-        unix_start_ts = unix_now_ts - (365 * 24 * 60 * 60)
+        unix_start_ts = unix_now_ts - (BACKFILL_DAYS_COUNT * 24 * 60 * 60)
 
         raw_csv_list = _filter_historical_csv(
             list(list_supabase_raw_files(self.supabase).keys())

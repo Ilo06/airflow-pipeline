@@ -9,8 +9,6 @@ from openweather_aqi.loaders.load_duckdb import DuckDBLoader
 from openweather_aqi.loaders.load_supabase import SupabaseDBLoader
 from openweather_aqi.transform import AQITransformer
 
-START_DATE_TIME = datetime(2026, 7, 1, 0, 0, 0, tzinfo=timezone.utc)
-
 historical_extractor = HistoricalExtractor()
 aqi_extractor = AQIExtractor()
 filler_extractor = FillerExtractor()
@@ -27,13 +25,12 @@ with DAG(
         "retry_delay": timedelta(minutes=10),
     },
     schedule="0 * * * *",
-    start_date=START_DATE_TIME,
+    start_date=datetime(2026, 7, 1, 0, 0, 0, tzinfo=timezone.utc),
     catchup=False,
 ) as dag:
     task_extract_historical = PythonOperator(
         task_id="extract_historical",
         python_callable=historical_extractor.extract,
-        op_kwargs={"end_datetime": START_DATE_TIME},
     )
 
     task_extract_aqi = PythonOperator(

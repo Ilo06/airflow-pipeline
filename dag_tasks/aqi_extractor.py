@@ -38,9 +38,7 @@ class AQIExtractor:
             df = pd.DataFrame(
                 [parse_city_aqi_data(city, country, self._get_current_aqi(lat, lon))]
             )
-            date_str = pd.to_datetime(
-                df["datetime"], format="%Y-%m-%d-%H:%M:%S", errors="coerce"
-            )
+            date_str = df["datetime"].item()
 
             filename = raw_filename(date_str, country, city)
             save_raw_to_storage(self.supabase, filename, df)

@@ -4,7 +4,7 @@ from constants import SUPABASE_DB_URL
 
 
 class SupabaseDBLoader:
-    def load_supabase():
+    def load_supabase(self):
         if not SUPABASE_DB_URL:
             raise ValueError("Supabase DB URL not set")
 

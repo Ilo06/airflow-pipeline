@@ -1,8 +1,8 @@
+import hashlib
+import duckdb
 from typing import Any
 from pathlib import Path
-import hashlib
 import io
-import duckdb
 import pandas as pd
 from datetime import datetime, timezone
 from constants import (
@@ -12,6 +12,8 @@ from constants import (
     RAW_DIR,
     CLEAN_DIR,
     LOCAL_RAW_DIR,
+    LOCAL_CLEAN_DIR,
+    CLEAN_CSV_FILENAME,
     DUCKDB_PATH,
 )
 from supabase import Client, create_client
@@ -21,6 +23,24 @@ def get_supabase_client() -> Client:
     if SUPABASE_KEY is None or SUPABASE_URL is None:
         raise ValueError("Invalid Supabase credentials")
     return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
+    if SUPABASE_BUCKET_NAME is None:
+        raise ValueError("Invalid Supabase Bucket Name")
+    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(path=f"{RAW_DIR}/")
+    return {
+        f["name"]: {
+            "eTag": f.get("metadata", {}).get("eTag", ""),
+            "size": f.get("metadata", {}).get("size", 0),
+        }
+        for f in files
+        if f.get("name", "").endswith(".csv")
+    }
+
+
+def list_local_raw_files() -> list[str]:
+    return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]
 
 
 def parse_city_aqi_data(city: str, country: str, record) -> dict[str, Any]:
@@ -60,11 +80,6 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
     )
 
 
-def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
-    Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
-    df.to_csv((LOCAL_RAW_DIR / filename), index=False, encoding="utf-8")
-
-
 def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
@@ -73,33 +88,10 @@ def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
     df.to_csv(buffer, index=False)
     buffer.seek(0)
     supabase.storage.from_(SUPABASE_BUCKET_NAME).upload(
-        path=f"{CLEAN_DIR}/cities_aqi.csv",
+        path=f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}",
         file=buffer,
         file_options={"content-type": "text/csv", "upsert": "true"},
     )
-
-
-def save_clean_to_local_storage(df: pd.DataFrame) -> None:
-    Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
-    df.to_csv((LOCAL_RAW_DIR / "cities_aqi.csv"), index=False, encoding="utf-8")
-
-
-def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
-    if SUPABASE_BUCKET_NAME is None:
-        raise ValueError("Invalid Supabase Bucket Name")
-    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(path=f"{RAW_DIR}/")
-    return {
-        f["name"]: {
-            "eTag": f.get("metadata", {}).get("eTag", ""),
-            "size": f.get("metadata", {}).get("size", 0),
-        }
-        for f in files
-        if f.get("name", "").endswith(".csv")
-    }
-
-
-def list_local_raw_files() -> list[str]:
-    return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]
 
 
 def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes:
@@ -110,10 +102,6 @@ def download_raw_bytes_from_storage(supabase: Client, filename: str) -> bytes:
     return supabase.storage.from_(SUPABASE_BUCKET_NAME).download(filepath)
 
 
-def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
-    return pd.read_csv(LOCAL_RAW_DIR / filename)
-
-
 def download_clean_from_storage(supabase: Client) -> pd.DataFrame:
     if not SUPABASE_BUCKET_NAME:
         raise ValueError("Invalid Supabase Bucket Name")
@@ -121,10 +109,32 @@ def download_clean_from_storage(supabase: Client) -> pd.DataFrame:
     return pd.read_csv(
         io.BytesIO(
             supabase.storage.from_(SUPABASE_BUCKET_NAME).download(
-                f"{CLEAN_DIR}/cities_aqi.csv"
+                f"{CLEAN_DIR}/{CLEAN_CSV_FILENAME}"
             )
         )
     )
+
+
+def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
+    Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
+    df.to_csv((LOCAL_RAW_DIR / filename), index=False, encoding="utf-8")
+
+
+def read_raw_from_local_storage(filename: str) -> pd.DataFrame:
+    if not LOCAL_RAW_DIR.exists():
+        Path.mkdir(LOCAL_CLEAN_DIR, parents=True)
+    return pd.read_csv(LOCAL_RAW_DIR / filename)
+
+
+def save_clean_to_local_storage(df: pd.DataFrame) -> None:
+    Path.mkdir(LOCAL_CLEAN_DIR, parents=True, exist_ok=True)
+    df.to_csv((LOCAL_CLEAN_DIR / CLEAN_CSV_FILENAME), index=False, encoding="utf-8")
+
+
+def read_clean_from_local_storage() -> pd.DataFrame | None:
+    if not (LOCAL_CLEAN_DIR / CLEAN_CSV_FILENAME).exists():
+        return None
+    return pd.read_csv(LOCAL_CLEAN_DIR / CLEAN_CSV_FILENAME)
 
 
 def compute_local_file_hash(filepath: Path) -> str:

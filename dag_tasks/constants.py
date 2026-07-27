@@ -1,4 +1,5 @@
 import os
+import numpy as np
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -18,6 +19,8 @@ CURRENT_PATH = Path(__file__).resolve().parent if "__file__" in locals() else Pa
 LOCAL_RAW_DIR = CURRENT_PATH / "data" / "raw"
 LOCAL_CLEAN_DIR = CURRENT_PATH / "data" / "clean"
 DUCKDB_PATH = CURRENT_PATH / "data" / "warehouse.duckdb"
+
+CLEAN_CSV_FILENAME = "all_cities.csv"
 
 CITIES = [
     {"city": "Antananarivo", "country": "MG", "lat": -18.8792, "lon": 47.5079},
@@ -42,3 +45,13 @@ RAW_FIELDS = [
     "nh3",
     "dt",
 ]
+
+# OpenWeather boundaries
+OPENWEATHER_BOUNDS = {
+    "so2": [-np.inf, 20, 80, 250, 350, np.inf],
+    "no2": [-np.inf, 40, 70, 150, 200, np.inf],
+    "pm10": [-np.inf, 20, 50, 100, 200, np.inf],
+    "pm2_5": [-np.inf, 10, 25, 50, 75, np.inf],
+    "o3": [-np.inf, 60, 100, 140, 180, np.inf],
+    "co": [-np.inf, 4400, 9400, 12400, 15400, np.inf],
+}

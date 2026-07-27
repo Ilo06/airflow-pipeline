@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from constants import OPENWEATHER_BOUNDS, CLEAN_CSV_FILENAME
 from utils import (
     read_raw_from_local_storage,
     get_supabase_client,
@@ -29,12 +30,12 @@ class AQITransformer:
         combined = _sort_by_date(combined)
         combined = _audit_pollutant(combined)
         combined = _interpolate_pollutant_and_re_evaluate_aqi(combined)
-        combined = _enrich_df(combined)
+        combined = _enrich_aqi(combined)
 
         save_clean_to_storage(self.supabase, combined)
         save_clean_to_local_storage(combined)
 
-        print(f"Clean data saved: cities_aqi.csv ({len(combined)} rows)")
+        print(f"Clean data saved: {CLEAN_CSV_FILENAME} ({len(combined)} rows)")
 
 
 def _format_string(df: pd.DataFrame) -> pd.DataFrame:
@@ -42,7 +43,7 @@ def _format_string(df: pd.DataFrame) -> pd.DataFrame:
     str_columns = df.select_dtypes(include="str").columns
     for col in str_columns:
         df[col] = df[col].str.strip()
-    df = df.replace("", None)
+    df = df.replace("", np.nan)
 
     # Format city and country string
     df["city"] = df["city"].str.title()
@@ -92,16 +93,6 @@ def _interpolate_pollutant_and_re_evaluate_aqi(df: pd.DataFrame) -> pd.DataFrame
         records_with_na & df[["co", "no2", "o3", "so2", "pm2_5", "pm10"]].notna()
     ).any(axis=1)
 
-    # OpenWeather boundaries
-    OPENWEATHER_BOUNDS = {
-        "so2": [-np.inf, 20, 80, 250, 350, np.inf],
-        "no2": [-np.inf, 40, 70, 150, 200, np.inf],
-        "pm10": [-np.inf, 20, 50, 100, 200, np.inf],
-        "pm2_5": [-np.inf, 10, 25, 50, 75, np.inf],
-        "o3": [-np.inf, 60, 100, 140, 180, np.inf],
-        "co": [-np.inf, 4400, 9400, 12400, 15400, np.inf],
-    }
-
     scores: pd.DataFrame = pd.DataFrame(index=df.index)
     for pollutant, limit in OPENWEATHER_BOUNDS.items():
         scores[pollutant] = pd.cut(
@@ -110,6 +101,12 @@ def _interpolate_pollutant_and_re_evaluate_aqi(df: pd.DataFrame) -> pd.DataFrame
             labels=[1, 2, 3, 4, 5],
             right=True,
         ).astype("Int64")
+        df[f"{pollutant}_label"] = pd.cut(
+            df[pollutant],
+            bins=limit,
+            labels=["Good", "Fair", "Moderate", "Poor", "Very Poor"],
+            right=True,
+        )
     highest_aqi = scores.max(axis=1)
 
     df.loc[modified_record_index, "aqi"] = highest_aqi[modified_record_index]
@@ -117,12 +114,12 @@ def _interpolate_pollutant_and_re_evaluate_aqi(df: pd.DataFrame) -> pd.DataFrame
     return df
 
 
-def _enrich_df(df: pd.DataFrame) -> pd.DataFrame:
+def _enrich_aqi(df: pd.DataFrame) -> pd.DataFrame:
     # Create a column for aqi label
-    df["aqi_label"] = pd.cut(
+    df["aqi_category"] = pd.cut(
         df["aqi"],
         bins=[0, 1, 2, 3, 4, 5],
         labels=["Good", "Fair", "Moderate", "Poor", "Very Poor"],
         right=True,
     )
- 
+    return df

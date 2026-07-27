@@ -12,6 +12,7 @@ from utils import (
     save_raw_to_local_storage,
 )
 
+
 class FillerExtractor:
     def __init__(self):
         self.api_key: str | None = OPENWEATHER_API_KEY
@@ -47,7 +48,7 @@ class FillerExtractor:
             expected_hours = set()
             for h in range(48):
                 t = now - timedelta(hours=h)
-                date_str = t.strftime("%Y-%m-%d")
+                date_str = t.replace(minute=0, second=0).strftime("%Y-%m-%d-%H:%M:%S")
                 hour_str = t.strftime("%H")
                 fname = raw_filename(date_str, country, city)
                 expected_hours.add((date_str, hour_str, fname))
@@ -63,21 +64,19 @@ class FillerExtractor:
             print(f"{city}: {len(missing)} missing hour(s), fetching...")
             records = self._get_historical_aqi(lat, lon, start_ts, now_ts)
 
-            api_data = {}
+            api_data: dict[str, dict] = {}
             for r in records:
-                dt_obj = datetime.fromtimestamp(r["dt"], tz=timezone.utc)
-                key = (dt_obj.strftime("%Y-%m-%d"), dt_obj.strftime("%H"))
-                api_data[key] = parse_city_aqi_data(city, country, r)
+                dt_str = datetime.fromtimestamp(r["dt"], tz=timezone.utc).strftime(
+                    "%Y-%m-%d-%H:%M:%S"
+                )
+                api_data[dt_str] = parse_city_aqi_data(city, country, r)
 
-            by_date = {}
             for date_str, hour_str, fname in missing:
-                key = (date_str, hour_str)
-                if key in api_data:
-                    by_date.setdefault(date_str, []).append(api_data[key])
-
-            for date_str, rows in by_date.items():
-                df = pd.DataFrame(rows)
-                filename = raw_filename(date_str, country, city)
-                save_raw_to_storage(self.supabase, filename, df)
-                save_raw_to_local_storage(filename, df)
-                print(f"  Filled: {filename} ({len(df)} rows)")
+                if fname in existing_files:
+                    continue
+                if date_str not in api_data:
+                    continue
+                df = pd.DataFrame([api_data[date_str]])
+                save_raw_to_storage(self.supabase, fname, df)
+                save_raw_to_local_storage(fname, df)
+                print(f"  Filled: {fname}")

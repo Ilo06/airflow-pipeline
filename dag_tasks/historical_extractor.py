@@ -1,18 +1,19 @@
 import pandas as pd
 import requests
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from supabase import Client
 from constants import OPENWEATHER_API_KEY, CITIES
 from utils import (
     get_supabase_client,
     list_supabase_raw_files,
+    list_local_raw_files,
     parse_city_aqi_data,
     raw_filename,
     save_raw_to_storage,
     save_raw_to_local_storage,
 )
 
- 
+
 class HistoricalExtractor:
     def __init__(self):
         self.api_key: str | None = OPENWEATHER_API_KEY
@@ -36,10 +37,25 @@ class HistoricalExtractor:
         if not end_datetime:
             raise ValueError("HistoricalExtractor need an end datetime")
 
+        local_hist = [f for f in list_local_raw_files() if f.startswith("hist")]
+        start_date = end_datetime - timedelta(days=365)
+        expected_months = (
+            (end_datetime.year - start_date.year) * 12
+            + (end_datetime.month - start_date.month)
+            + 1
+        )
+        if len(local_hist) >= len(CITIES) * expected_months:
+            print(
+                f"Historical data already exists locally ({len(local_hist)} files), skipping."
+            )
+            return
+
         unix_now_ts = int(end_datetime.astimezone(timezone.utc).timestamp())
         unix_start_ts = unix_now_ts - (365 * 24 * 60 * 60)
 
-        raw_csv_list = list_supabase_raw_files(self.supabase)
+        raw_csv_list = _filter_historical_csv(
+            list(list_supabase_raw_files(self.supabase).keys())
+        )
 
         for item in CITIES:
             city = str(item["city"])
@@ -50,8 +66,10 @@ class HistoricalExtractor:
             existing = [
                 f for f in raw_csv_list if city.replace(" ", "_") in f and country in f
             ]
-            if existing:
-                print(f"Skipping {city} {len(existing)} file(s) already exist")
+            if len(existing) >= expected_months:
+                print(
+                    f"Skipping {city}: {len(existing)}/{expected_months} month(s) covered"
+                )
                 continue
 
             print(f"Fetching historical data for {city} ({country})...")
@@ -66,17 +84,21 @@ class HistoricalExtractor:
             )
             df["date"] = pd.to_datetime(
                 df["datetime"], format="%Y-%m-%d-%H:%M:%S", errors="coerce"
-            )
+            ).dt.to_period("M")
 
-            for date_val, day_df in df.groupby("date"):
+            for date_val, month_df in df.groupby("date"):
                 date_str = str(date_val)
 
-                filename = raw_filename(date_str, country, city)
+                filename = f"hist-{raw_filename(date_str, country, city)}"
                 save_raw_to_storage(
-                    self.supabase, filename, day_df.drop(columns=["date"])
+                    self.supabase, filename, month_df.drop(columns=["date"])
                 )
-                save_raw_to_local_storage(filename, day_df.drop(columns=["date"]))
+                save_raw_to_local_storage(filename, month_df.drop(columns=["date"]))
 
-                print(f"  Uploaded and Saved: {filename} ({len(day_df)} rows)")
+                print(f"  Uploaded and Saved: {filename} ({len(month_df)} rows)")
 
         print("Historical extraction complete.")
+
+
+def _filter_historical_csv(filenames: list[str]) -> set[str]:
+    return set(filter(lambda fname: fname.startswith("hist"), filenames))

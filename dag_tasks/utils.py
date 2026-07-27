@@ -59,3 +59,21 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
 def save_raw_to_local_storage(filename: str, df: pd.DataFrame) -> None:
     Path.mkdir(LOCAL_RAW_DIR, parents=True, exist_ok=True)
     df.to_csv((LOCAL_RAW_DIR / filename), index=False, encoding="utf-8")
+
+
+def list_supabase_raw_files(supabase: Client) -> dict[str, Any]:
+    if SUPABASE_BUCKET_NAME is None:
+        raise ValueError("Invalid Supabase Bucket Name")
+    files = supabase.storage.from_(SUPABASE_BUCKET_NAME).list(path=f"{RAW_DIR}/")
+    return {
+        f["name"]: {
+            "eTag": f.get("metadata", {}).get("eTag", ""),
+            "size": f.get("metadata", {}).get("size", 0),
+        }
+        for f in files
+        if f.get("name", "").endswith(".csv")
+    }
+
+
+def list_local_raw_files() -> list[str]:
+    return [f.name for f in LOCAL_RAW_DIR.glob("*.csv")]

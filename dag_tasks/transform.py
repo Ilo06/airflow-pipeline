@@ -23,6 +23,7 @@ class AQITransformer:
         combined = pd.concat(data_frames, ignore_index=True)
 
         combined = _format_string(combined)
+        combined = _sort_by_date(combined)
 
         print(f"Combined {len(combined)} raw rows.")
 
@@ -38,3 +39,15 @@ def _format_string(df: pd.DataFrame) -> pd.DataFrame:
     df["city"] = df["city"].str.title()
     df["country"] = df["country"].str.upper()
     return df
+
+
+def _sort_by_date(df: pd.DataFrame) -> pd.DataFrame:
+    # Sorting by date and dropping duplicates
+    df["datetime"] = pd.to_datetime(
+        df["datetime"], format="%Y-%m-%d-%H:%M:%S", cache=True, errors="coerce"
+    )
+    df = df.dropna(subset=["datetime", "city", "country"])
+    df = df.sort_values(
+        by=["datetime", "city", "country"], ascending=[False, True, True]
+    )
+    return df.drop_duplicates(subset=["datetime", "city", "country"], keep="first")

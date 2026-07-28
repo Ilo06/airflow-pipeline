@@ -18,6 +18,9 @@ class SupabaseDBLoader:
             DuckDBLoader().load()
             con = connect_duckdb(read_only=True)
 
+        dim_aqi_level: pd.DataFrame = con.execute(
+            "SELECT * FROM dim_aqi_level"
+        ).fetchdf()
         dim_city: pd.DataFrame = con.execute("SELECT * FROM dim_city").fetchdf()
         dim_time: pd.DataFrame = con.execute("SELECT * FROM dim_time").fetchdf()
         fact_measurements: pd.DataFrame = con.execute(
@@ -28,6 +31,7 @@ class SupabaseDBLoader:
 
         engine = create_engine(SUPABASE_DB_URL)
 
+        dim_aqi_level.to_sql("dim_aqi_level", engine, if_exists="replace", index=False)
         dim_city.to_sql("dim_city", engine, if_exists="replace", index=False)
         dim_time.to_sql("dim_time", engine, if_exists="replace", index=False)
         fact_measurements.to_sql(
@@ -35,7 +39,7 @@ class SupabaseDBLoader:
         )
 
         print(
-            f"[INFO] Supabase loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
+            f"[INFO] Supabase loaded: dim_aqi_level({len(dim_aqi_level)}), dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
         )
 
 

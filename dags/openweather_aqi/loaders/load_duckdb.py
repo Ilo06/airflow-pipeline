@@ -54,6 +54,14 @@ class DuckDBLoader:
         dim_time["day_of_week"] = dim_time["datetime"].dt.day_name()
         dim_time["is_weekend"] = dim_time["day_of_week"].isin(["Saturday", "Sunday"])
 
+        dim_aqi_level: pd.DataFrame = pd.DataFrame([
+            {"aqi_level": 1, "label": "Good"},
+            {"aqi_level": 2, "label": "Fair"},
+            {"aqi_level": 3, "label": "Moderate"},
+            {"aqi_level": 4, "label": "Poor"},
+            {"aqi_level": 5, "label": "Very Poor"},
+        ])
+
         df = df.merge(dim_city, on=["city", "country", "lon", "lat"], how="left")
         df = df.merge(dim_time, on="datetime", how="left")
 
@@ -62,23 +70,24 @@ class DuckDBLoader:
                 "city_id",
                 "time_id",
                 "aqi",
-                "aqi_category",
                 *AIR_POLLUTANTS,
-                *(f"{pol}_category" for pol in AQI_RELATED_POLLUTANTS),
+                *(f"{pol}_impact" for pol in AQI_RELATED_POLLUTANTS),
             ]
         ].copy()
 
+        con.execute("DROP TABLE IF EXISTS dim_aqi_level")
         con.execute("DROP TABLE IF EXISTS dim_city")
         con.execute("DROP TABLE IF EXISTS dim_time")
         con.execute("DROP TABLE IF EXISTS fact_measurements")
 
+        con.execute("CREATE TABLE dim_aqi_level AS SELECT * FROM dim_aqi_level")
         con.execute("CREATE TABLE dim_city AS SELECT * FROM dim_city")
         con.execute("CREATE TABLE dim_time AS SELECT * FROM dim_time")
         con.execute("CREATE TABLE fact_measurements AS SELECT * FROM fact_measurements")
 
         con.close()
         print(
-            f"[INFO] DuckDB loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
+            f"[INFO] DuckDB loaded: dim_aqi_level({len(dim_aqi_level)}), dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
         )
 
 if __name__ == "__main__":

@@ -41,10 +41,12 @@ class HistoricalExtractor:
         return data.get("list", [])
 
     def extract(self) -> None:
-        end_datetime: datetime = BACKFILL_END_DATE
+        end_datetime: datetime = BACKFILL_END_DATE - timedelta(seconds=1)
 
         local_hist = [f for f in list_local_raw_files() if f.startswith("hist")]
-        start_date = end_datetime - timedelta(days=BACKFILL_DAYS_COUNT)
+        start_date = (
+            end_datetime - timedelta(days=BACKFILL_DAYS_COUNT) + timedelta(seconds=1)
+        )
         expected_months = (
             (end_datetime.year - start_date.year) * 12
             + (end_datetime.month - start_date.month)

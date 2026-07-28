@@ -18,7 +18,7 @@ class DuckDBLoader:
         self.supabase = get_supabase_client()
         self.path = DUCKDB_PATH
 
-    def load_duckdb(self):
+    def load(self):
         local_clean = read_clean_from_local_storage()
         df = (
             local_clean
@@ -80,3 +80,6 @@ class DuckDBLoader:
         print(
             f"[INFO] DuckDB loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
         )
+
+if __name__ == "__main__":
+    DuckDBLoader().load()

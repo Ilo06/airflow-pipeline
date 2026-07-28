@@ -111,3 +111,7 @@ class HistoricalExtractor:
 
 def _filter_historical_csv(filenames: list[str]) -> set[str]:
     return set(filter(lambda fname: fname.startswith("hist"), filenames))
+
+
+if __name__ == "__main__":
+    HistoricalExtractor().extract()

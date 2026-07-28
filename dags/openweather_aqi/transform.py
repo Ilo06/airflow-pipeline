@@ -159,3 +159,7 @@ def _order_columns(df: pd.DataFrame) -> pd.DataFrame:
     ]
 
     return df[important_columns + additional_columns]
+
+
+if __name__ == "__main__":
+    AQITransformer().transform()

@@ -40,7 +40,7 @@ with DAG(
 
     task_fill_missing = PythonOperator(
         task_id="fill_missing",
-        python_callable=filler_extractor.fill_missing,
+        python_callable=filler_extractor.extract,
     )
 
     task_transform = PythonOperator(
@@ -50,12 +50,12 @@ with DAG(
 
     task_load_duckdb = PythonOperator(
         task_id="load_duckdb",
-        python_callable=duckdb_loader.load_duckdb,
+        python_callable=duckdb_loader.load,
     )
 
     task_load_supabase = PythonOperator(
         task_id="load_supabase",
-        python_callable=supabase_loader.load_supabase,
+        python_callable=supabase_loader.load,
     )
 
     (

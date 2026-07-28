@@ -141,7 +141,7 @@ def save_raw_to_storage(supabase: Client, filename: str, df: pd.DataFrame) -> No
             file=buffer.getvalue(),
             file_options={"content-type": "text/csv", "upsert": "true"},
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise RuntimeError(
             f"[ERROR] Failed to upload raw {filename} to storage, aborting"
         )
@@ -160,7 +160,7 @@ def save_clean_to_storage(supabase: Client, df: pd.DataFrame) -> None:
             file=buffer.getvalue(),
             file_options={"content-type": "text/csv", "upsert": "true"},
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise RuntimeError("[ERROR] Failed to upload clean to storage, aborting")
 
 

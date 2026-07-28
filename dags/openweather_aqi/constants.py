@@ -1,9 +1,21 @@
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 from dotenv import load_dotenv
+
+
+# Add the directory to python path
+# so each task can be ran independently easily
+def _setup_path():
+    _dir = Path(__file__).resolve().parent
+    while _dir.name != "dags" and _dir != _dir.parent:
+        _dir = _dir.parent
+    if str(_dir) not in sys.path:
+        sys.path.insert(0, str(_dir))
+
 
 # Pipeline configuration
 BACKFILL_END_DATE: datetime = datetime(2026, 7, 1, tzinfo=timezone.utc)

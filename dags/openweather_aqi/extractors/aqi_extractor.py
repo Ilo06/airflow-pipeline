@@ -43,3 +43,7 @@ class AQIExtractor:
             print(f"[INFO] Uploaded and saved: {filename}")
 
         print("[INFO] Today latest data saved")
+
+
+if __name__ == "__main__":
+    AQIExtractor().extract()

@@ -21,7 +21,7 @@ class FillerExtractor:
             raise ValueError("[ERROR] No OpenWeather API Key found")
         self.supabase: Client = get_supabase_client()
 
-    def fill_missing(self):
+    def extract(self):
         now = datetime.now(timezone.utc)
         today: datetime = datetime(
             now.year, now.month, now.day, 0, 0, 0, 0, tzinfo=timezone.utc
@@ -51,3 +51,7 @@ class FillerExtractor:
                 save_raw_to_storage(self.supabase, fname, df)
                 save_raw_to_local_storage(fname, df)
                 print(f"[INFO]   Filled and uploaded: {fname}")
+
+
+if __name__ == "__main__":
+    FillerExtractor().extract()

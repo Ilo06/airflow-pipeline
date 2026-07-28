@@ -7,7 +7,7 @@ from openweather_aqi.utils import connect_duckdb
 
 
 class SupabaseDBLoader:
-    def load_supabase(self):
+    def load(self):
         if not SUPABASE_DB_URL:
             raise ValueError("[ERROR] Supabase DB URL not set")
 
@@ -15,7 +15,7 @@ class SupabaseDBLoader:
             con = connect_duckdb(read_only=True)
         except FileNotFoundError:
             print("[WARN] No warehouse.duckdb file found, loading DuckDB first")
-            DuckDBLoader().load_duckdb()
+            DuckDBLoader().load()
             con = connect_duckdb(read_only=True)
 
         dim_city: pd.DataFrame = con.execute("SELECT * FROM dim_city").fetchdf()
@@ -37,3 +37,7 @@ class SupabaseDBLoader:
         print(
             f"[INFO] Supabase loaded: dim_city({len(dim_city)}), dim_time({len(dim_time)}), fact_measurements({len(fact_measurements)})"
         )
+
+
+if __name__ == "__main__":
+    SupabaseDBLoader().load()
